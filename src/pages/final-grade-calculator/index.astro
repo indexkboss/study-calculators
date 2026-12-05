@@ -1,0 +1,38 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Final Grade Calculator — What Score Do You Need? | StudyMetric" description="Find the exam score you need to reach your target course grade. Free final grade calculator for students.">
+<section class="calculator-shell"><span class="eyebrow">Exam planning</span><h1 class="page-title">Final grade calculator</h1><p class="muted">Find the score you need on your final exam to reach your target overall grade.</p><div class="calc-card"><div class="calc-grid"><div class="field"><label>Current grade (%)</label><input id="current" type="number" min="0" max="100" value="82" /></div><div class="field"><label>Final exam weight (%)</label><input id="weight" type="number" min="0.1" max="100" value="30" /></div><div class="field"><label>Target course grade (%)</label><input id="target" type="number" min="0" max="100" value="90" /></div></div><div class="calc-actions"><button class="btn btn-dark" id="compute">Calculate required score</button></div><div class="result-box" id="answer" aria-live="polite"><div class="muted">Required final exam score</div><div class="result-value" id="answer-value">—</div><p class="muted" id="answer-detail"></p></div></div><div class="info-content" style="margin:40px 0;padding:0"><h2>How the final grade formula works</h2><p>Assuming your current grade represents all coursework before the final, the required final score is calculated by subtracting the weighted current grade from your target, then dividing by the final exam weight.</p><p><b>Formula:</b> Required final score = (target − current × (1 − final weight)) ÷ final weight.</p><p>If the result is above 100%, the target cannot be reached through the final exam alone under these assumptions. If it is below 0%, you have already reached the target before the final.</p><h2>Check your syllabus</h2><p>Some courses include extra credit, minimum exam requirements or category-based grading. Confirm how your institution calculates the final mark.</p></div></section>
+<script>
+document.querySelector('#compute')?.addEventListener('click', () => {
+  const currentEl = document.querySelector<HTMLInputElement>('#current');
+  const weightEl = document.querySelector<HTMLInputElement>('#weight');
+  const targetEl = document.querySelector<HTMLInputElement>('#target');
+  const valueEl = document.querySelector<HTMLElement>('#answer-value');
+  const detailEl = document.querySelector<HTMLElement>('#answer-detail');
+  document.querySelector('#answer')?.classList.add('visible');
+  if (!currentEl || !weightEl || !targetEl || !valueEl || !detailEl) return;
+
+  const empty = currentEl.value === '' || weightEl.value === '' || targetEl.value === '';
+  const c = Number(currentEl.value);
+  const w = Number(weightEl.value) / 100;
+  const t = Number(targetEl.value);
+  const ok = !empty && [c, w, t].every(Number.isFinite) && c >= 0 && c <= 100 && w > 0 && w <= 1 && t >= 0 && t <= 100;
+
+  if (!ok) {
+    valueEl.textContent = 'Check inputs';
+    detailEl.textContent = 'Use grades from 0 to 100 and a final exam weight greater than 0 and no more than 100.';
+    return;
+  }
+
+  const needed = (t - c * (1 - w)) / w;
+  valueEl.textContent = needed.toFixed(2) + '%';
+  detailEl.textContent =
+    needed > 100
+      ? 'This target is not reachable through the final exam alone under the entered assumptions.'
+      : needed <= 0
+        ? 'You have already reached the target based on the current grade.'
+        : 'You need at least this score on the final exam to reach your target.';
+});
+</script>
+</BaseLayout>

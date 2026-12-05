@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="GPA Calculator — Estimate Your 4.0 GPA | StudyMetric" description="Estimate your GPA on a simple 4.0 scale using course grades and credit hours. Free browser-based GPA calculator.">
+<section class="calculator-shell"><span class="eyebrow">Student calculator</span><h1 class="page-title">GPA calculator</h1><p class="muted">Add your courses, choose a grade point and enter credit hours to estimate your GPA.</p><div class="calc-card"><div id="courses"><div class="calc-grid course-row"><div class="field"><label>Course name</label><input class="c-name" value="Course 1" /></div><div class="field"><label>Grade point (0–4)</label><input class="c-grade" type="number" min="0" max="4" step="0.1" value="4" /></div><div class="field"><label>Credit hours</label><input class="c-credit" type="number" min="0.1" step="0.1" value="3" /></div></div><div class="calc-grid course-row" style="margin-top:15px"><div class="field"><label>Course name</label><input class="c-name" value="Course 2" /></div><div class="field"><label>Grade point (0–4)</label><input class="c-grade" type="number" min="0" max="4" step="0.1" value="3.7" /></div><div class="field"><label>Credit hours</label><input class="c-credit" type="number" min="0.1" step="0.1" value="4" /></div></div></div><div class="calc-actions"><button class="btn btn-outline" id="add-course">+ Add course</button><button class="btn btn-dark" id="calc-gpa">Calculate GPA</button></div><div class="result-box" id="gpa-result" aria-live="polite"><div class="muted">Estimated GPA</div><div class="result-value" id="gpa-value">—</div><p id="gpa-detail" class="muted"></p></div></div><div class="info-content" style="margin:40px 0;padding:0"><h2>How GPA is calculated</h2><p>This calculator uses a credit-weighted grade point average: add each course's grade points multiplied by its credit hours, then divide by total credit hours.</p><p><b>Formula:</b> GPA = Σ(grade points × credits) ÷ Σ(credits).</p><h2>GPA scale differences</h2><p>Institutions use different grading scales, weighting rules and rounding methods. This tool assumes a basic 4.0 scale. Convert your grades using your institution's official scale before entering them.</p></div></section>
+<script>
+const courses = document.querySelector<HTMLElement>('#courses');
+
+document.querySelector('#add-course')?.addEventListener('click', () => {
+  const row = document.createElement('div');
+  row.className = 'calc-grid course-row';
+  row.style.marginTop = '15px';
+  row.innerHTML =
+    '<div class="field"><label>Course name</label><input class="c-name" placeholder="Course name" /></div>' +
+    '<div class="field"><label>Grade point (0–4)</label><input class="c-grade" type="number" min="0" max="4" step="0.1" placeholder="e.g. 3.5" /></div>' +
+    '<div class="field"><label>Credit hours</label><input class="c-credit" type="number" min="0.1" step="0.1" placeholder="e.g. 3" /></div>' +
+    '<div class="field"><label>&nbsp;</label><button class="btn btn-outline remove-course" type="button">Remove</button></div>';
+  courses?.append(row);
+  row.querySelector('.remove-course')?.addEventListener('click', () => row.remove());
+});
+
+document.querySelector('#calc-gpa')?.addEventListener('click', () => {
+  const valueEl = document.querySelector<HTMLElement>('#gpa-value');
+  const detailEl = document.querySelector<HTMLElement>('#gpa-detail');
+  document.querySelector('#gpa-result')?.classList.add('visible');
+  if (!valueEl || !detailEl) return;
+
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('.course-row'));
+  let points = 0;
+  let credits = 0;
+  let valid = rows.length > 0;
+
+  for (const row of rows) {
+    const gRaw = row.querySelector<HTMLInputElement>('.c-grade')?.value ?? '';
+    const cRaw = row.querySelector<HTMLInputElement>('.c-credit')?.value ?? '';
+    const g = Number(gRaw);
+    const c = Number(cRaw);
+    if (gRaw === '' || cRaw === '' || !Number.isFinite(g) || !Number.isFinite(c) || g < 0 || g > 4 || c <= 0) {
+      valid = false;
+      break;
+    }
+    points += g * c;
+    credits += c;
+  }
+
+  if (valid && credits > 0) {
+    valueEl.textContent = (points / credits).toFixed(2) + '/4.00';
+    detailEl.textContent = `Weighted across ${rows.length} course(s) and ${credits} credit hours.`;
+  } else {
+    valueEl.textContent = 'Check inputs';
+    detailEl.textContent = 'Enter grade points from 0 to 4 and positive credit hours.';
+  }
+});
+</script>
+</BaseLayout>

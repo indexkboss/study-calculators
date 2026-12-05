@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Weighted Average Calculator | StudyMetric" description="Calculate a weighted average from values and their weights with this free online weighted average calculator.">
+<section class="calculator-shell"><span class="eyebrow">Quick calculator</span><h1 class="page-title">Weighted average calculator</h1><p class="muted">Enter values and their weights to calculate a weighted average.</p><div class="calc-card"><div id="items"><div class="calc-grid item-row"><div class="field"><label>Value</label><input class="v" type="number" value="85" step="any" /></div><div class="field"><label>Weight</label><input class="w" type="number" value="40" min="0" step="any" /></div></div><div class="calc-grid item-row" style="margin-top:15px"><div class="field"><label>Value</label><input class="v" type="number" value="92" step="any" /></div><div class="field"><label>Weight</label><input class="w" type="number" value="60" min="0" step="any" /></div></div></div><div class="calc-actions"><button class="btn btn-outline" id="add-item">+ Add value</button><button class="btn btn-dark" id="calc">Calculate average</button></div><div class="result-box" id="res" aria-live="polite"><div class="muted">Weighted average</div><div class="result-value" id="val">—</div><p class="muted" id="detail"></p></div></div><div class="info-content" style="margin:40px 0;padding:0"><h2>Weighted average formula</h2><p>A weighted average gives each value an influence proportional to its assigned weight. Multiply each value by its weight, add the products, and divide by the sum of the weights.</p><p><b>Formula:</b> Weighted average = Σ(value × weight) ÷ Σ(weight).</p></div></section>
+<script>
+const items = document.querySelector<HTMLElement>('#items');
+
+document.querySelector('#add-item')?.addEventListener('click', () => {
+  const row = document.createElement('div');
+  row.className = 'calc-grid item-row';
+  row.style.marginTop = '15px';
+  row.innerHTML =
+    '<div class="field"><label>Value</label><input class="v" type="number" step="any" placeholder="Value" /></div>' +
+    '<div class="field"><label>Weight</label><input class="w" type="number" min="0" step="any" placeholder="Weight" /></div>' +
+    '<div class="field"><label>&nbsp;</label><button class="btn btn-outline remove" type="button">Remove</button></div>';
+  items?.append(row);
+  row.querySelector('.remove')?.addEventListener('click', () => row.remove());
+});
+
+document.querySelector('#calc')?.addEventListener('click', () => {
+  const valEl = document.querySelector<HTMLElement>('#val');
+  const detailEl = document.querySelector<HTMLElement>('#detail');
+  document.querySelector('#res')?.classList.add('visible');
+  if (!valEl || !detailEl) return;
+
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('.item-row'));
+  let sum = 0;
+  let weights = 0;
+  let valid = rows.length > 0;
+
+  for (const r of rows) {
+    const vRaw = r.querySelector<HTMLInputElement>('.v')?.value ?? '';
+    const wRaw = r.querySelector<HTMLInputElement>('.w')?.value ?? '';
+    const v = Number(vRaw);
+    const w = Number(wRaw);
+    if (vRaw === '' || wRaw === '' || w < 0 || !Number.isFinite(v) || !Number.isFinite(w)) {
+      valid = false;
+      break;
+    }
+    sum += v * w;
+    weights += w;
+  }
+
+  if (valid && weights > 0) {
+    valEl.textContent = (sum / weights).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+    detailEl.textContent = `Calculated from ${rows.length} values.`;
+  } else {
+    valEl.textContent = 'Check inputs';
+    detailEl.textContent = 'Enter valid numbers and ensure the total weight is greater than zero.';
+  }
+});
+</script>
+</BaseLayout>

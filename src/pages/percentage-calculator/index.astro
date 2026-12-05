@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Percentage Calculator — Percent, Change & Difference | StudyMetric" description="Calculate a percentage of a number, find what percent one number is of another, or calculate percentage change.">
+<section class="calculator-shell"><span class="eyebrow">Everyday math</span><h1 class="page-title">Percentage calculator</h1><p class="muted">Choose a calculation and get a clear answer.</p><div class="calc-card"><div class="field"><label>Calculation type</label><select id="mode"><option value="of">What is X% of Y?</option><option value="is">X is what percent of Y?</option><option value="change">Percentage change from X to Y</option></select></div><div class="calc-grid" style="margin-top:15px"><div class="field"><label id="label-a">Percentage (X)</label><input id="a" type="number" step="any" value="20" /></div><div class="field"><label id="label-b">Number (Y)</label><input id="b" type="number" step="any" value="150" /></div></div><div class="calc-actions"><button class="btn btn-dark" id="go">Calculate</button></div><div class="result-box" id="out" aria-live="polite"><div class="muted">Result</div><div class="result-value" id="answer">—</div><p class="muted" id="explain"></p></div></div><div class="info-content" style="margin:40px 0;padding:0"><h2>Percentage formulas</h2><p><b>Percentage of a number:</b> (percentage ÷ 100) × number.</p><p><b>What percent:</b> (part ÷ whole) × 100.</p><p><b>Percentage change:</b> ((new value − original value) ÷ original value) × 100. A negative result indicates a decrease.</p></div></section>
+<script>
+const mode = document.querySelector<HTMLSelectElement>('#mode');
+const a = document.querySelector<HTMLInputElement>('#a');
+const b = document.querySelector<HTMLInputElement>('#b');
+
+function labels(): void {
+  const m = mode?.value ?? 'of';
+  const labelA = document.querySelector<HTMLElement>('#label-a');
+  const labelB = document.querySelector<HTMLElement>('#label-b');
+  if (labelA) labelA.textContent = m === 'of' ? 'Percentage (X)' : m === 'is' ? 'Part (X)' : 'Original value (X)';
+  if (labelB) labelB.textContent = m === 'of' ? 'Number (Y)' : m === 'is' ? 'Whole (Y)' : 'New value (Y)';
+}
+
+mode?.addEventListener('change', labels);
+
+document.querySelector('#go')?.addEventListener('click', () => {
+  if (!mode || !a || !b) return;
+  const answerEl = document.querySelector<HTMLElement>('#answer');
+  const explainEl = document.querySelector<HTMLElement>('#explain');
+  document.querySelector('#out')?.classList.add('visible');
+  if (!answerEl || !explainEl) return;
+
+  const x = Number(a.value);
+  const y = Number(b.value);
+  const m = mode.value;
+  let result: string;
+  let explanation: string;
+
+  if (a.value === '' || b.value === '' || !Number.isFinite(x) || !Number.isFinite(y) || (m !== 'of' && y === 0) || (m === 'change' && x === 0)) {
+    result = 'Check inputs';
+    explanation = 'Enter valid numbers. The denominator or original value cannot be zero.';
+  } else if (m === 'of') {
+    result = (x / 100 * y).toFixed(4);
+    explanation = `${x}% of ${y} is ${result}.`;
+  } else if (m === 'is') {
+    result = (x / y * 100).toFixed(4) + '%';
+    explanation = `${x} is ${result} of ${y}.`;
+  } else {
+    result = ((y - x) / x * 100).toFixed(4) + '%';
+    explanation = `The change from ${x} to ${y} is ${result}.`;
+  }
+  answerEl.textContent = result;
+  explainEl.textContent = explanation;
+});
+</script>
+</BaseLayout>

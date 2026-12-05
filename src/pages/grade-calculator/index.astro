@@ -1,0 +1,59 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Grade Calculator — Calculate Your Current Grade | StudyMetric" description="Calculate your current course grade using assignment scores and their weights. Free weighted grade calculator for students.">
+<section class="calculator-shell"><span class="eyebrow">Student calculator</span><h1 class="page-title">Grade calculator</h1><p class="muted">Enter each assessment score and its course weight to calculate your current weighted grade.</p><div class="calc-card"><div id="grade-rows"><div class="calc-grid grade-row"><div class="field"><label>Assessment name</label><input class="g-name" value="Assignments" /></div><div class="field"><label>Score (%)</label><input class="g-score" type="number" min="0" max="100" step="0.01" value="90" /></div><div class="field"><label>Weight (%)</label><input class="g-weight" type="number" min="0" max="100" step="0.01" value="40" /></div></div><div class="calc-grid grade-row" style="margin-top:15px"><div class="field"><label>Assessment name</label><input class="g-name" value="Exams" /></div><div class="field"><label>Score (%)</label><input class="g-score" type="number" min="0" max="100" step="0.01" value="82" /></div><div class="field"><label>Weight (%)</label><input class="g-weight" type="number" min="0" max="100" step="0.01" value="60" /></div></div></div><div class="calc-actions"><button class="btn btn-outline" id="add-row">+ Add assessment</button><button class="btn btn-dark" id="calculate">Calculate grade</button></div><div class="result-box" id="result" aria-live="polite"><div class="muted">Weighted grade</div><div class="result-value" id="result-value">—</div><p id="result-detail" class="muted"></p></div></div><div class="info-content" style="margin:40px 0;padding:0"><h2>How to calculate a weighted grade</h2><p>Multiply each assessment score by its course weight, add the weighted scores, then divide by the total weight entered. This calculator uses the weights you provide and reports the result based on those entries.</p><p><b>Formula:</b> Weighted grade = Σ(score × weight) ÷ Σ(weight).</p><h2>Important note</h2><p>Some schools calculate grades using points, category rules, dropped assignments or other policies. This tool provides a simple weighted average, so compare the result with your syllabus.</p></div></section>
+<script>
+const rows = document.querySelector<HTMLElement>('#grade-rows');
+
+function bindRemove(row: HTMLElement): void {
+  row.querySelector('.remove-row')?.addEventListener('click', () => row.remove());
+}
+
+document.querySelector('#add-row')?.addEventListener('click', () => {
+  const row = document.createElement('div');
+  row.className = 'calc-grid grade-row';
+  row.style.marginTop = '15px';
+  row.innerHTML =
+    '<div class="field"><label>Assessment name</label><input class="g-name" placeholder="e.g. Project" /></div>' +
+    '<div class="field"><label>Score (%)</label><input class="g-score" type="number" min="0" max="100" step="0.01" placeholder="0–100" /></div>' +
+    '<div class="field"><label>Weight (%)</label><input class="g-weight" type="number" min="0" max="100" step="0.01" placeholder="e.g. 20" /></div>' +
+    '<div class="field"><label>&nbsp;</label><button type="button" class="btn btn-outline remove-row">Remove</button></div>';
+  rows?.append(row);
+  bindRemove(row);
+});
+
+document.querySelector('#calculate')?.addEventListener('click', () => {
+  const rowEls = Array.from(document.querySelectorAll<HTMLElement>('.grade-row'));
+  const valueEl = document.querySelector<HTMLElement>('#result-value');
+  const detailEl = document.querySelector<HTMLElement>('#result-detail');
+  document.querySelector('#result')?.classList.add('visible');
+  if (!valueEl || !detailEl) return;
+
+  let total = 0;
+  let weight = 0;
+  let valid = rowEls.length > 0;
+
+  for (const row of rowEls) {
+    const scoreRaw = row.querySelector<HTMLInputElement>('.g-score')?.value ?? '';
+    const weightRaw = row.querySelector<HTMLInputElement>('.g-weight')?.value ?? '';
+    const s = Number(scoreRaw);
+    const w = Number(weightRaw);
+    if (scoreRaw === '' || weightRaw === '' || !Number.isFinite(s) || !Number.isFinite(w) || s < 0 || s > 100 || w < 0 || w > 100) {
+      valid = false;
+      break;
+    }
+    total += s * w;
+    weight += w;
+  }
+
+  if (!valid || weight <= 0) {
+    valueEl.textContent = 'Check inputs';
+    detailEl.textContent = 'Enter scores from 0 to 100 and positive weights for every assessment.';
+    return;
+  }
+  valueEl.textContent = (total / weight).toFixed(2) + '%';
+  detailEl.textContent = `Based on ${rowEls.length} assessment(s) and ${weight.toFixed(2)}% total weight.`;
+});
+</script>
+</BaseLayout>

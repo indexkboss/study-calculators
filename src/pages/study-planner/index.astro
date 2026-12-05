@@ -1,0 +1,467 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Study Planner & Focus Timer | StudyMetric" description="Plan a focused study session, divide your available time between subjects and use a simple focus timer.">
+<section class="calculator-shell"><span class="eyebrow">Study productivity</span><h1 class="page-title">Study planner</h1><p class="muted">Turn the time you have into a simple, realistic study plan.</p><div class="calc-card"><div class="calc-grid"><div class="field"><label>Available study time (minutes)</label><input id="minutes" type="number" min="10" max="600" value="120" /></div><div class="field"><label>Number of subjects</label><input id="subjects" type="number" min="1" max="12" value="3" /></div><div class="field"><label>Focus interval (minutes)</label><select id="focus"><option>25</option><option>30</option><option>45</option><option>50</option></select></div><div class="field"><label>Break duration (minutes)</label><select id="break"><option>5</option><option>10</option><option>15</option></select></div></div><div class="calc-actions"><button class="btn btn-dark" id="plan">Generate my plan</button></div><div id="plan-result" class="result-box"><div class="sp-head">Your suggested session</div><div id="plan-list"></div></div></div><div class="calc-card tm-card" id="tm-card" style="margin-top:18px">
+<div class="tm-top"><span class="eyebrow">Focus timer</span><button class="tm-gear" id="tm-gear" type="button" aria-expanded="false" aria-controls="tm-settings">⚙ Customize</button></div>
+<div class="tm-tabs" role="tablist">
+<button class="tm-tab is-active" type="button" data-mode="focus" role="tab">Focus</button>
+<button class="tm-tab" type="button" data-mode="short" role="tab">Short break</button>
+<button class="tm-tab" type="button" data-mode="long" role="tab">Long break</button>
+</div>
+<div class="tm-ring">
+<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="tm-track" cx="60" cy="60" r="54"></circle><circle class="tm-prog" id="tm-prog" cx="60" cy="60" r="54"></circle></svg>
+<div class="tm-center"><div class="tm-time" id="timer" aria-live="off">25:00</div><div class="tm-label" id="tm-label">Ready to focus</div></div>
+</div>
+<div class="tm-actions">
+<button class="btn tm-main" id="start" type="button">Start</button>
+<button class="btn btn-outline" id="reset" type="button">Reset</button>
+<button class="btn btn-outline" id="skip" type="button">Skip</button>
+</div>
+<div class="tm-sessions"><span id="tm-dots"></span><small id="tm-count">0 sessions completed</small></div>
+<div class="tm-settings" id="tm-settings" hidden>
+<div class="tm-grid">
+<div class="field"><label for="s-focus">Focus (min)</label><input id="s-focus" type="number" min="1" max="180" /></div>
+<div class="field"><label for="s-short">Short break (min)</label><input id="s-short" type="number" min="1" max="60" /></div>
+<div class="field"><label for="s-long">Long break (min)</label><input id="s-long" type="number" min="1" max="90" /></div>
+<div class="field"><label for="s-every">Long break every (sessions)</label><input id="s-every" type="number" min="2" max="12" /></div>
+</div>
+<div class="tm-toggles">
+<label class="tm-check"><input id="s-auto" type="checkbox" /> Auto-start next session</label>
+<label class="tm-check"><input id="s-sound" type="checkbox" /> Play sound when finished</label>
+</div>
+<div class="tm-colors"><span>Accent color</span>
+<button class="tm-swatch" type="button" data-color="#7fb050" style="background:#7fb050" aria-label="Green"></button>
+<button class="tm-swatch" type="button" data-color="#4f8ef7" style="background:#4f8ef7" aria-label="Blue"></button>
+<button class="tm-swatch" type="button" data-color="#8b6df0" style="background:#8b6df0" aria-label="Purple"></button>
+<button class="tm-swatch" type="button" data-color="#f2994a" style="background:#f2994a" aria-label="Orange"></button>
+<button class="tm-swatch" type="button" data-color="#e25c7a" style="background:#e25c7a" aria-label="Pink"></button>
+<input id="s-color" type="color" aria-label="Custom color" />
+</div>
+<button class="btn btn-outline tm-defaults" id="tm-defaults" type="button">Restore defaults</button>
+</div>
+<p class="muted tm-hint">Your timer settings are saved in this browser. Keep this tab open while studying.</p>
+</div><div class="info-content" style="margin:40px 0;padding:0"><h2>How to use a study planner</h2><p>Choose the amount of time you have, divide it into focused intervals and take short breaks. A plan is a guide, not a strict rule: adjust it to the difficulty of the subject and your energy.</p></div></section>
+<script>
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
+const num = (id: string): number => Number(($<HTMLInputElement | HTMLSelectElement>(id))?.value);
+
+function fmt(min: number): string {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function stat(label: string, value: string): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'sp-stat';
+  const v = document.createElement('strong');
+  v.textContent = value;
+  const l = document.createElement('span');
+  l.textContent = label;
+  el.append(v, l);
+  return el;
+}
+
+$('plan')?.addEventListener('click', () => {
+  const total = num('minutes');
+  const n = num('subjects');
+  const focus = num('focus');
+  const br = num('break');
+  const box = $('plan-result');
+  const list = $('plan-list');
+  box?.classList.add('visible');
+  if (!list) return;
+  list.innerHTML = '';
+
+  if (!Number.isInteger(total) || total < 10 || total > 600 || !Number.isInteger(n) || n < 1 || n > 12) {
+    const err = document.createElement('p');
+    err.className = 'sp-error';
+    err.textContent = 'Enter 10–600 minutes and 1–12 subjects.';
+    list.append(err);
+    return;
+  }
+
+  const breakTotal = Math.floor(total / (focus + br)) * br;
+  const usable = Math.max(1, total - breakTotal);
+  const each = Math.floor(usable / n);
+  const extra = usable % n;
+
+  const stats = document.createElement('div');
+  stats.className = 'sp-stats';
+  stats.append(stat('Focused study', fmt(usable)), stat('Breaks', fmt(breakTotal)), stat('Focus blocks', String(Math.max(1, Math.round(usable / focus)))));
+  list.append(stats);
+
+  const rowsWrap = document.createElement('div');
+  rowsWrap.className = 'sp-rows';
+  let clock = 0;
+  for (let i = 0; i < n; i++) {
+    const mins = each + (i < extra ? 1 : 0);
+    const pct = Math.round((mins / usable) * 100);
+
+    const row = document.createElement('div');
+    row.className = 'sp-row';
+
+    const num_ = document.createElement('span');
+    num_.className = 'sp-num';
+    num_.textContent = String(i + 1).padStart(2, '0');
+
+    const body = document.createElement('div');
+    body.className = 'sp-body';
+    const title = document.createElement('b');
+    title.textContent = `Subject ${i + 1}`;
+    const sub = document.createElement('small');
+    sub.textContent = `Minute ${clock} → ${clock + mins} of focused work`;
+    const bar = document.createElement('div');
+    bar.className = 'sp-bar';
+    const fill = document.createElement('i');
+    fill.style.width = `${pct}%`;
+    bar.append(fill);
+    body.append(title, sub, bar);
+
+    const time = document.createElement('span');
+    time.className = 'sp-time';
+    time.textContent = fmt(mins);
+
+    row.append(num_, body, time);
+    rowsWrap.append(row);
+    clock += mins;
+  }
+  list.append(rowsWrap);
+
+  const note = document.createElement('p');
+  note.className = 'sp-note';
+  note.textContent = `Take a ${br}-minute break after each ${focus}-minute focus interval. Adjust the plan to the difficulty of each subject.`;
+  list.append(note);
+});
+
+type Mode = 'focus' | 'short' | 'long';
+interface TimerSettings {
+  focus: number;
+  short: number;
+  long: number;
+  every: number;
+  auto: boolean;
+  sound: boolean;
+  color: string;
+}
+
+const DEFAULTS: TimerSettings = { focus: 25, short: 5, long: 15, every: 4, auto: false, sound: true, color: '#7fb050' };
+const STORAGE_KEY = 'studymetric-timer-settings';
+const CIRC = 2 * Math.PI * 54;
+const LABELS: Record<Mode, string> = { focus: 'Time to focus', short: 'Short break', long: 'Long break' };
+
+function clamp(v: number, min: number, max: number, fallback: number): number {
+  return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+}
+
+function loadSettings(): TimerSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<TimerSettings>) };
+  } catch {
+    /* storage unavailable: use defaults */
+  }
+  return { ...DEFAULTS };
+}
+
+const settings = loadSettings();
+function saveSettings(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    /* ignore */
+  }
+}
+
+let mode: Mode = 'focus';
+let totalSec = settings.focus * 60;
+let remaining = totalSec;
+let endAt = 0;
+let interval: ReturnType<typeof setInterval> | null = null;
+let completed = 0;
+let audioCtx: AudioContext | null = null;
+const baseTitle = document.title;
+
+const card = $('tm-card');
+const prog = document.getElementById('tm-prog') as SVGCircleElement | null;
+if (prog) prog.style.strokeDasharray = String(CIRC);
+
+function isRunning(): boolean {
+  return interval !== null;
+}
+
+function render(): void {
+  const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const ss = String(remaining % 60).padStart(2, '0');
+  const t = $('timer');
+  if (t) t.textContent = `${mm}:${ss}`;
+  if (prog) prog.style.strokeDashoffset = String(CIRC * (remaining / totalSec));
+  const label = $('tm-label');
+  if (label) label.textContent = isRunning() ? LABELS[mode] : remaining === totalSec ? 'Ready — press start' : 'Paused';
+  const start = $('start');
+  if (start) start.textContent = isRunning() ? 'Pause' : remaining === totalSec ? 'Start' : 'Resume';
+  document.title = isRunning() ? `${mm}:${ss} · ${LABELS[mode]}` : baseTitle;
+  document.querySelectorAll<HTMLElement>('.tm-tab').forEach((tab) => {
+    tab.classList.toggle('is-active', tab.dataset.mode === mode);
+  });
+}
+
+function renderSessions(): void {
+  const dots = $('tm-dots');
+  if (dots) {
+    dots.innerHTML = '';
+    for (let i = 0; i < settings.every; i++) {
+      const d = document.createElement('i');
+      if (i < completed % settings.every || (completed > 0 && completed % settings.every === 0 && mode !== 'focus')) d.className = 'on';
+      dots.append(d);
+    }
+  }
+  const count = $('tm-count');
+  if (count) count.textContent = `${completed} session${completed === 1 ? '' : 's'} completed`;
+}
+
+function stopTimer(): void {
+  if (interval !== null) {
+    clearInterval(interval);
+    interval = null;
+  }
+}
+
+function setMode(next: Mode): void {
+  stopTimer();
+  mode = next;
+  totalSec = settings[next] * 60;
+  remaining = totalSec;
+  render();
+  renderSessions();
+}
+
+function beep(): void {
+  if (!settings.sound) return;
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx = audioCtx ?? new Ctx();
+    const ctx = audioCtx;
+    [0, 0.25, 0.5].forEach((delay) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + 0.2);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.22);
+    });
+  } catch {
+    /* audio blocked: ignore */
+  }
+}
+
+function startTimer(): void {
+  if (isRunning()) return;
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (Ctx && settings.sound) {
+      audioCtx = audioCtx ?? new Ctx();
+      void audioCtx.resume();
+    }
+  } catch {
+    /* ignore */
+  }
+  endAt = Date.now() + remaining * 1000;
+  interval = setInterval(() => {
+    remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    render();
+    if (remaining === 0) finishSession();
+  }, 250);
+  render();
+}
+
+function nextMode(): Mode {
+  if (mode !== 'focus') return 'focus';
+  return completed % settings.every === 0 ? 'long' : 'short';
+}
+
+function finishSession(): void {
+  stopTimer();
+  if (mode === 'focus') completed++;
+  beep();
+  const next = nextMode();
+  setMode(next);
+  if (settings.auto) startTimer();
+  else document.title = 'Session complete — StudyMetric';
+}
+
+$('start')?.addEventListener('click', () => {
+  if (isRunning()) {
+    remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    stopTimer();
+    render();
+  } else {
+    startTimer();
+  }
+});
+$('reset')?.addEventListener('click', () => setMode(mode));
+$('skip')?.addEventListener('click', () => {
+  stopTimer();
+  if (mode === 'focus') completed++;
+  setMode(nextMode());
+});
+document.querySelectorAll<HTMLElement>('.tm-tab').forEach((tab) => {
+  tab.addEventListener('click', () => setMode((tab.dataset.mode as Mode) ?? 'focus'));
+});
+
+/* ---- customization ---- */
+function applyColor(): void {
+  card?.style.setProperty('--tm-accent', settings.color);
+  document.querySelectorAll<HTMLElement>('.tm-swatch').forEach((sw) => {
+    sw.classList.toggle('is-active', sw.dataset.color?.toLowerCase() === settings.color.toLowerCase());
+  });
+  const picker = $<HTMLInputElement>('s-color');
+  if (picker) picker.value = settings.color;
+}
+
+function fillInputs(): void {
+  const set = (id: string, v: number) => {
+    const el = $<HTMLInputElement>(id);
+    if (el) el.value = String(v);
+  };
+  set('s-focus', settings.focus);
+  set('s-short', settings.short);
+  set('s-long', settings.long);
+  set('s-every', settings.every);
+  const auto = $<HTMLInputElement>('s-auto');
+  const sound = $<HTMLInputElement>('s-sound');
+  if (auto) auto.checked = settings.auto;
+  if (sound) sound.checked = settings.sound;
+  applyColor();
+}
+
+function bindNumber(id: string, key: 'focus' | 'short' | 'long' | 'every', min: number, max: number): void {
+  $<HTMLInputElement>(id)?.addEventListener('input', (e) => {
+    const raw = (e.target as HTMLInputElement).value;
+    if (raw === '') return;
+    settings[key] = clamp(Number(raw), min, max, DEFAULTS[key]);
+    saveSettings();
+    if (!isRunning() && (key === mode || (key === 'every'))) {
+      if (key !== 'every') setMode(mode);
+      else renderSessions();
+    }
+  });
+}
+bindNumber('s-focus', 'focus', 1, 180);
+bindNumber('s-short', 'short', 1, 60);
+bindNumber('s-long', 'long', 1, 90);
+bindNumber('s-every', 'every', 2, 12);
+
+$<HTMLInputElement>('s-auto')?.addEventListener('change', (e) => {
+  settings.auto = (e.target as HTMLInputElement).checked;
+  saveSettings();
+});
+$<HTMLInputElement>('s-sound')?.addEventListener('change', (e) => {
+  settings.sound = (e.target as HTMLInputElement).checked;
+  saveSettings();
+});
+document.querySelectorAll<HTMLElement>('.tm-swatch').forEach((sw) => {
+  sw.addEventListener('click', () => {
+    settings.color = sw.dataset.color ?? DEFAULTS.color;
+    saveSettings();
+    applyColor();
+  });
+});
+$<HTMLInputElement>('s-color')?.addEventListener('input', (e) => {
+  settings.color = (e.target as HTMLInputElement).value;
+  saveSettings();
+  applyColor();
+});
+$('tm-defaults')?.addEventListener('click', () => {
+  Object.assign(settings, DEFAULTS);
+  saveSettings();
+  fillInputs();
+  setMode(mode);
+});
+$('tm-gear')?.addEventListener('click', () => {
+  const panel = $('tm-settings');
+  const btn = $('tm-gear');
+  if (!panel || !btn) return;
+  panel.hidden = !panel.hidden;
+  btn.setAttribute('aria-expanded', String(!panel.hidden));
+});
+
+/* planner selects also update the timer durations */
+$('focus')?.addEventListener('change', () => {
+  settings.focus = num('focus');
+  saveSettings();
+  fillInputs();
+  if (!isRunning() && mode === 'focus') setMode('focus');
+});
+$('break')?.addEventListener('change', () => {
+  settings.short = num('break');
+  saveSettings();
+  fillInputs();
+  if (!isRunning() && mode === 'short') setMode('short');
+});
+
+fillInputs();
+render();
+renderSessions();
+</script>
+</BaseLayout>
+<style is:global>
+.tm-card{--tm-accent:#7fb050}
+.tm-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tm-gear{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)}
+.tm-gear:hover{border-color:var(--tm-accent)}
+.tm-tabs{display:flex;gap:6px;background:var(--soft);padding:5px;border-radius:14px;margin:18px auto 6px;max-width:380px}
+.tm-tab{flex:1;border:0;background:transparent;border-radius:10px;padding:9px 6px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;transition:.2s}
+.tm-tab.is-active{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(29,49,35,.1)}
+.tm-ring{position:relative;width:min(300px,78vw);aspect-ratio:1;margin:18px auto}
+.tm-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.tm-track,.tm-prog{fill:none;stroke-width:7}
+.tm-track{stroke:var(--soft)}
+.tm-prog{stroke:var(--tm-accent);stroke-linecap:round;transition:stroke-dashoffset .35s linear,stroke .3s}
+.tm-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tm-time{font:800 clamp(44px,12vw,62px) Manrope,sans-serif;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+.tm-label{margin-top:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.tm-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.tm-main{background:var(--tm-accent);color:#fff;min-width:130px;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.18)}
+.tm-sessions{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:20px}
+.tm-sessions span{display:flex;gap:7px}
+.tm-sessions i{width:10px;height:10px;border-radius:50%;background:var(--soft);border:1px solid #cfdcc5;transition:.2s}
+.tm-sessions i.on{background:var(--tm-accent);border-color:var(--tm-accent)}
+.tm-sessions small{color:var(--muted);font-size:12px}
+.tm-settings{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.tm-settings[hidden]{display:none}
+.tm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tm-toggles{display:flex;flex-wrap:wrap;gap:8px 22px;margin:16px 0}
+.tm-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+.tm-check input{width:16px;height:16px;accent-color:var(--tm-accent)}
+.tm-colors{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700}
+.tm-swatch{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.tm-swatch.is-active{box-shadow:0 0 0 2px var(--ink)}
+#s-color{width:34px;height:30px;border:0;padding:0;background:none;cursor:pointer}
+.tm-defaults{margin-top:16px;padding:9px 14px;font-size:12px}
+.tm-hint{font-size:12px;margin:18px 0 0;text-align:center}
+@media(max-width:640px){.tm-grid{grid-template-columns:1fr 1fr}}
+.sp-head{font:800 11px Manrope,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#567b3d;margin-bottom:14px}
+.sp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.sp-stat{background:#fff;border:1px solid #dce8d4;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.sp-stat strong{font:800 20px Manrope,sans-serif;letter-spacing:-.5px;color:var(--ink)}
+.sp-stat span{font-size:11px;color:var(--muted);font-weight:600}
+.sp-rows{display:flex;flex-direction:column;gap:10px}
+.sp-row{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #dce8d4;border-radius:14px;padding:14px 16px}
+.sp-num{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--green);color:var(--ink);font:800 13px Manrope,sans-serif}
+.sp-body{flex:1;min-width:0}
+.sp-body b{display:block;font-size:14px}
+.sp-body small{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+.sp-bar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden}
+.sp-bar i{display:block;height:100%;border-radius:99px;background:#7fb050}
+.sp-time{flex:none;font:800 14px Manrope,sans-serif;background:var(--soft);color:var(--green-dark);padding:7px 12px;border-radius:999px;white-space:nowrap}
+.sp-note{margin:16px 0 0;font-size:12.5px;color:var(--muted)}
+.sp-error{margin:0;color:#a03a2a;font-weight:600;font-size:14px}
+@media(max-width:520px){.sp-stats{grid-template-columns:1fr}.sp-row{padding:12px}}
+</style>
